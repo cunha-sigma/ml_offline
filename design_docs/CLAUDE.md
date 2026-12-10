@@ -38,6 +38,16 @@ parity gate) live in the serving repo, not here.
   proposal: probability only). The attribution window may
   become advertiser-facing configuration. Sparse-signal and new
   advertisers must be supported without per-advertiser models.
+- **Batch-04 CI/CD and environment answers (client, 2026-12-01):**
+  their CI/CD platform is **AWS CodePipeline** — a stated preference
+  ("limited on the tooling"), not a mandate; environment structure is
+  ours to propose (their practice: dev + stg in one account, **prod in
+  a separate account**); **no data constraints per environment** —
+  data sharing can give dev/stg access to production data for model
+  exploration; IaC is **Terraform with S3-stored state, deployed
+  through CodePipeline**, no Terraform Cloud. Pending from them: their
+  pipeline docs (capacity, Databricks reachability, ops ownership) and
+  the canary-environment follow-up.
 - **Batch-03 traffic/workload metrics (client-measured, 2026-11-02,
   Oct 1–29):** auction RPS avg ~444k / p99 ~693k / max ~1.92M; bid
   responses avg ~21k/s; candidates per auction avg **13.9** with the

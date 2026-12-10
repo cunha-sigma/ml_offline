@@ -12,9 +12,9 @@ phrased to send.
 | Which attribution windows will be offered per goal (advertiser-selectable?); confirm the 1-day table; the goal → `event_name` mapping. Our first-stage contract proposal (2026-11, unconfirmed) puts a **static 14-day window for all advertisers** on the table, carried as `attribution_window_days` per ad-set record — client confirmation would settle the stage-1 window | model granularity per goal; the label build's goal filter | `PLAN.md` OQ1, `00_overview.md` OQ1, `03_labels.md` OQ1 |
 | Can the attribution method (click- vs. view-through) be exposed per conversion? | label semantics and inspectability | `PLAN.md` OQ1, `03_labels.md` OQ2 |
 | How to identify served impressions (filter or wins-only), the impression↔conversion join key, and which layer backs the attribution feed. Our first-stage contract proposal (2026-11, unconfirmed) requires the win-log stream to carry the auction ID from the bid request, explicitly for decision reconstruction and training labels — a proposed join key pending client confirmation | the label universe and the join the label build stands on | `PLAN.md` OQ5, `03_labels.md` OQ3 |
-| The cross-account transfer mechanism (carried by the DE lane) | the read path and the hot-feature freshness floor | `PLAN.md` OQ3, `01_data_access.md` OQ1 |
+| The cross-account transfer mechanism (carried by the DE lane; policy is settled — batch-04: "we can set up data sharing" so dev/stg access prod data — the mechanism is what remains) | the read path and the hot-feature freshness floor | `PLAN.md` OQ3, `01_data_access.md` OQ1, `docs/batch_04/md/` |
 | Do the five curated datasets ship as named; exact schemas against our stated requirements | raw/cleaned column lists; the identity-triplet check | `01_data_access.md` OQ2, `02_datasets.md` OQ1 |
-| Privacy/PII review: field-by-field drop/hash/retain, hashing sufficiency, `gdpr_consent_string`, dev-data use | cleaned-layer rules; the dev environment's data | `PLAN.md` OQ4, `02_datasets.md` OQ3, `08_orchestration_repos.md` OQ2 |
+| Privacy/PII review: field-by-field drop/hash/retain, hashing sufficiency, `gdpr_consent_string`. (The environment-policy half is answered — batch-04: no constraints, prod data sharable to dev/stg — so what remains is the field-level review) | cleaned-layer rules | `PLAN.md` OQ4, `02_datasets.md` OQ3, `08_orchestration_repos.md` OQ2 |
 | Committed cadence per shared dataset; is a fresher-than-hourly delivery feed an option? | training recency and the online-feature freshness floor | `01_data_access.md` OQ3, `04_features.md` OQ1 |
 | The cost-per-action evaluation window and fee treatment (their own stated TBD) | aligned cost-per-action readouts | `06_validation_promotion.md` OQ2 |
 | Does the ad server give the agent a real-time win-notice/price signal, or only the hourly curated feed | the spend and win-rate guardrails' actual latency floor | `06_validation_promotion.md` OQ5 |
@@ -22,6 +22,8 @@ phrased to send.
 | Observed baseline conversion rates per goal | training's absolute gate thresholds and rollout bake times | `06_validation_promotion.md` OQ1 |
 | MWAA: reuse the client's instance or run our own | where DAG code deploys; dev's instance | `08_orchestration_repos.md` OQ1 |
 | Bidder response dataset: required fields, cadence, consumers | the export job's shape (assembly already designed) | `01_data_access.md` OQ4, `09_monitoring.md` OQ4 |
+| CI/CD platform detail — partially answered 2026-12-07 (a Terraform example of their CodePipeline pattern arrived; the GitHub connection on our accounts is being provisioned by the client). Remaining: executor capacity for us, Databricks reachability from CodeBuild, operations ownership | the CI-executor decision (team table) | `docs/batch_04/md/ryan_followup.md` |
+| Canary / traffic testing — largely answered 2026-12-07: no usable ad-server sandbox (exists, unused by the client); direction is mocked traffic or **routing specific line items to the custom bidder**. Remaining: the final mechanism, and the expected routed traffic volume per ramp stage (the evidence budget behind the first models' bake times and arm sizes) | agent-lane CD shape; first models' rollout-policy values | `docs/batch_04/md/ryan_followup.md` |
 
 ## Ours — answered by EDA once data access lands
 
@@ -48,11 +50,13 @@ phrased to send.
 | Key-presence validation at deploy time: existence only or value distributions | team | `04_features.md` OQ2 |
 | Which role holds the two approval gates | team | `06_validation_promotion.md` OQ4 |
 | Repo hosting (client organization or ours) | team + client | `08_orchestration_repos.md` OQ3 |
-| Dev/prod account topology (working assumption: same account) | team + infra | `08_orchestration_repos.md` OQ4 |
+| Account topology — ours to propose; the client's own practice (batch-04): dev + stg in one account, **prod in a separate account** | team + infra | `08_orchestration_repos.md` OQ4, `docs/batch_04/md/` |
+| **CI executor — reopened by batch-04**: "GitHub Actions from the start" was decided, but the client prefers alignment with their **AWS CodePipeline** practice ("limited on the tooling"). A hybrid exists (Actions workflows on CodeBuild-hosted runners). Inputs as of 2026-12-07: their pattern example arrived; the GitHub connection on our accounts is **being provisioned** (hybrid precondition 2 in motion); the one blocking unknown is whether **Actions is enabled on their GitHub instance**. Also decide consciously: their release-**branch** promotion (`release/sprint-*`) vs our release-**tag** decision — their tooling supports both. Workflows only call make targets, so any switch is thin. Team decision, not taken here | team + the remaining GHES-Actions confirmation | `08_orchestration_repos.md` OQ5, `docs/batch_04/md/ryan_followup.md` |
 
 `PLAN.md` OQ6 is a rollup of `08_orchestration_repos.md`'s open
 questions; its surviving items live in the client table (MWAA; dev
-data under the privacy row) and the two rows above.
+data under the privacy row) and the hosting, topology, and CI-executor
+rows above.
 
 ## Serving-side changes to schedule ([ml_serving](https://github.com/cunha-sigma/ml_serving))
 
@@ -105,10 +109,12 @@ ML-lane-owned (no external gate).
 Excluded as settled (resolved during the design audits): Max CPA
 availability at bid time, probability-versus-expected-value interface,
 environments and the deployment jobs' per-environment instantiation,
-approval-gate placement, CI tooling and wheel publishing (GitHub
-Actions to start; a package index, CodeArtifact as the working
-assumption), and the deployment queue race (closed by the S3
-conditional-write scheme, `07_deployment_job.md`). Answered by the client (2026-11-02):
+approval-gate placement, wheel publishing (a package index,
+CodeArtifact as the working assumption), and the deployment queue race
+(closed by the S3 conditional-write scheme, `07_deployment_job.md`).
+The CI-tooling half of the old settled item was **reopened by
+batch-04** (the client's CodePipeline preference) — see the team
+table. Answered by the client (2026-11-02):
 premium-video bid-request samples (anonymized joined firehose events
 delivered — real video traffic with quartile activity events), and the
 volume/average half of the candidates-per-request ask (figures in the

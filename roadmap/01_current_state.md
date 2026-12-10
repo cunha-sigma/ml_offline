@@ -28,8 +28,13 @@ The baseline the phases in `03_phases.md` start from.
 
 | Gate | Blocks |
 |---|---|
-| Cross-account data-access mechanism (client + DE lane) | dataset-scale EDA; cleaned ETL; everything downstream of data |
+| Cross-account data-access **mechanism** (client + DE lane) — policy cleared by batch-04 ("no constraints", prod data sharable to dev) | dataset-scale EDA; cleaned ETL; everything downstream of data |
 | MWAA: reuse the client's instance or run our own | where DAGs deploy; part of infra provisioning |
-| Dev/prod account topology | infra layout (low design impact, moves targets) |
+| Dev/prod account topology — ours to propose, informed by batch-04 (client norm: dev+stg shared, prod separate) | infra layout (low design impact, moves targets) |
+| CI executor — reopened by batch-04: client prefers CodePipeline over our decided GitHub Actions. As of 12-07: their pattern example arrived and the GitHub connection on our accounts is being provisioned; the remaining unknown is whether Actions is enabled on their GitHub instance | both code repos' CI; part of the foundations work |
 | Attribution windows / join key / baseline CVRs (client) | label build config; EDA targets; rollout thresholds |
 | Databricks vs. alternative stack (see `04_databricks_alternative.md`) | the shape of infra + deployment-job work; cheapest to decide before Phase 1 |
+
+Closed by batch-04: the IaC approach (Terraform, S3-stored state,
+pipeline-driven — the client's pattern, adopted) and the
+data-per-environment policy (dev-as-lab unblocked).

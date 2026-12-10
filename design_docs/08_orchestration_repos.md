@@ -171,8 +171,10 @@ flowchart LR
 
 dev and prod. Working assumption: both live in the same AWS account —
 separate S3 prefixes, possibly one MWAA instance per environment, and
-separate Databricks environments; whether prod ends up in its own
-account is open. The design does not hinge on it: every environment
+separate Databricks environments. The topology is ours to propose; the
+client's own practice (batch-04) is dev + stg sharing one account with
+prod in a separate one, so a prod account split is the likely
+proposal (open question 4). The design does not hinge on it: every environment
 parameter (catalog `ml_dev`/`ml_prod`, S3 prefixes, config paths,
 workspace) comes from the framework's environment config and the bundle
 targets, so an account split later changes deployment targets and the
@@ -184,9 +186,10 @@ standing client question of reusing the client's MWAA versus running our own.
 
 ## CI/CD
 
-CI is GitHub Actions from the start (the QA lane may switch it later);
-workflow files only call make targets, so a switch rewrites the
-workflow files and nothing else.
+CI is GitHub Actions from the start (the QA lane may switch it later;
+the client's stated CodePipeline preference reopened this — open
+question 5); workflow files only call make targets, so a switch
+rewrites the workflow files and nothing else.
 
 - Workload repo: lint + unit tests (including the light-import check:
   importing `schemas` must pull no ML dependencies) → build the wheel →
@@ -225,11 +228,21 @@ workflow files and nothing else.
 1. MWAA: reuse the client's instance or run our own — the standing client
    question; decides where DAG code deploys and whether dev gets its
    own instance.
-2. Dev data: fixtures only, or a sampled slice of the curated datasets
-   — gated on the privacy compliance review (`PLAN.md` open question 4)
+2. Dev data: fixtures only, or a slice of the curated datasets. The
+   client cleared the environment policy (batch-04: data sharing can
+   give dev access to production data); what remains is the privacy
+   compliance review's field-level rules (`PLAN.md` open question 4)
    and the DE lane's access mechanics.
 3. Repo hosting: the client's organization or ours.
-4. Account topology for dev versus prod: same account (the working
-   assumption) or separate accounts. Low design impact — it moves
+4. Account topology for dev versus prod: ours to propose. The client's
+   own practice (batch-04) is dev + stg in one account and prod in a
+   separate one. Low design impact — it moves
    deployment targets, plus the cross-account read grants the client would need
    to extend to the new account — but tracked until settled.
+5. CI executor — reopened by batch-04: "GitHub Actions from the start"
+   was the decision, but the client prefers alignment with their AWS
+   CodePipeline practice and is "limited on the tooling" they can use;
+   their pipeline docs are promised. Workflow files only call make
+   targets, so switching rewrites them and nothing else. A team
+   decision, with the DAG and workload repos' CI designs downstream of
+   it.
