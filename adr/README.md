@@ -24,5 +24,6 @@ Decision record for the **client custom-bidding-agent**, with an **ML-lane focus
 | [ADR-0004](0004-attribution-label-definition.md) | Attribution window and method that defines the training label | Proposed (blocker) |
 | [ADR-0005](0005-cross-boundary-data-access.md) | Cross-boundary data-access pattern (curated exports vs. direct Athena) | Proposed (blocker, DE lane) |
 | [ADR-0006](0006-served-artifact-self-contained-pipeline.md) | Ship preprocessing, model, and calibration as one ONNX file | Accepted (discovery — revisable) |
+| [ADR-0007](0007-cicd-on-codepipeline.md) | CI/CD runs on the client's CodePipeline + CodeBuild pattern | Accepted |
 
 Accepted ADRs are our working decisions during discovery and may be revised on client input. `Proposed (blocker)` items need client answers before work can proceed.

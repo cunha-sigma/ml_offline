@@ -186,10 +186,15 @@ standing client question of reusing the client's MWAA versus running our own.
 
 ## CI/CD
 
-CI is GitHub Actions from the start (the QA lane may switch it later;
-the client's stated CodePipeline preference reopened this — open
-question 5); workflow files only call make targets, so a switch
-rewrites the workflow files and nothing else.
+CI/CD runs on the client's **CodePipeline + CodeBuild** pattern
+(decided 2026-12-10, team; GitHub Actions evaluated and rejected on
+the handover criterion). PR validation is standalone CodeBuild webhook
+projects reporting GitHub status checks; pipelines run on pushes only.
+Buildspecs and pipeline shape live in the CI/CD infra repo as
+Terraform; they only call make targets owned by each repo, so step
+logic stays in-repo and a later system switch rewrites thin shells and
+nothing else. The release flow (branch- vs tag-triggered promotion)
+and the trigger design are open — open question 5.
 
 - Workload repo: lint + unit tests (including the light-import check:
   importing `schemas` must pull no ML dependencies) → build the wheel →
@@ -197,7 +202,8 @@ rewrites the workflow files and nothing else.
   working assumption, origin controls marking the package
   internal-only, so it installs from CI, laptops, notebooks, and
   Databricks runs alike → bundle deploy of the deployment jobs to dev →
-  smoke run on fixtures → prod on a release tag.
+  smoke run on fixtures → prod on the release trigger (branch vs tag —
+  open question 5).
 - DAG repo: DAG import tests (parse must succeed without the workload
   package installed), config validation of every pipeline's YAMLs
   against the workload package's schemas (a CI-only import of the
@@ -239,10 +245,9 @@ rewrites the workflow files and nothing else.
    separate one. Low design impact — it moves
    deployment targets, plus the cross-account read grants the client would need
    to extend to the new account — but tracked until settled.
-5. CI executor — reopened by batch-04: "GitHub Actions from the start"
-   was the decision, but the client prefers alignment with their AWS
-   CodePipeline practice and is "limited on the tooling" they can use;
-   their pipeline docs are promised. Workflow files only call make
-   targets, so switching rewrites them and nothing else. A team
-   decision, with the DAG and workload repos' CI designs downstream of
-   it.
+5. Release flow and trigger design — the CI/CD system is decided
+   (CodePipeline + CodeBuild, 2026-12-10); still open: the client's
+   release-branch promotion (`release/sprint-*`) versus release tags
+   versus a hybrid (branches trigger, tags record — the recommendation
+   under team discussion), and what triggers what per repo and
+   environment. Both repos' pipeline definitions are downstream of it.
