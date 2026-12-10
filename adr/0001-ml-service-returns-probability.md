@@ -1,6 +1,6 @@
 # ADR-0001: ML service returns calibrated P(Action), not expected value
 
-**Status:** Accepted · **Date:** 2026-09-22 · **Amended:** 2026-10-15 (batch-02 ML Service Background) · **Deciders:** Rodrigo Cunha (ML lane)
+**Status:** Accepted · **Date:** 2026-09-22 · **Amended:** 2026-10-15 (batch-02 ML Service Background), 2026-12-10 (response contents aligned to the settled serving contract) · **Deciders:** Rodrigo Cunha (ML lane)
 
 **Context.** `Final Bid = λ × Max CPA × P(Goal Action | Impression)`. Open question: does the ML service return the raw probability `P`, or the expected value `Max CPA × P`? The batch-01 docs' formulas have the bid-decision service apply `× Max CPA` and `× λ` downstream, while the client's own prose names the service in EV terms (the scope doc's section heading is "ML Prediction Service (Expected Value formulation for Ad Ranking)"). The batch-02 ML Service Background then reopens the question explicitly: the service "does not necessarily need to produce the full EV but must at least provide the goal p(Action)", and probability vs. EV vs. both "remains a technical design decision". It also introduces per-candidate heterogeneity: each candidate ad set carries its own `bidding_strategy` and `optimization_goal`, and the value multiplied depends on the strategy (`max_bid` as CPA for `goal_cpa`, a system-assigned internal CPA value for `lowest_cost`, `max_bid/1000` with no model for `max_cpm`).
 
@@ -14,6 +14,6 @@
 
 **Consequences.**
 - The returned number must be a true probability → calibration mandatory ([ADR-0003](0003-calibration-matched-pair-artifact.md)).
-- The per-candidate response carries: calibrated probability, the goal (and window, if windows become ad-set config) the score answers, model name/version/arm/revision, and a scored-versus-default status flag so the caller can distinguish a real score from a fallback.
+- The per-candidate response carries: the calibrated probability, the arm, the model version, and the list of defaulted feature fields (so the caller can tell a fully-fed score from a partially defaulted one). The goal — and window, if windows become ad-set config — rides in the slot's model name, not in response fields; the rollout-config revision rides on the decision row.
 - Decision-log rows need the request/candidate join key so probability rows join the agent's value/λ/bid rows (tracked in the serving repo; the client's reconstruction-logging requirement makes it firm).
 - Present to the client as our answer to their open interface question.

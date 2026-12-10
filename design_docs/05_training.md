@@ -238,8 +238,9 @@ measured against what's currently live."
   (the encoders fit at training), the trees, and the calibration —
   including the advertiser lookup when that layer is active. One input
   tensor per raw field, named identically to the field; raw strings
-  pass through; single output `p_cal`; the file named per the manifest's
-  `onnx.file` (convention `model.onnx`).
+  pass through; a single calibrated-probability output whose name is
+  manifest-declared via `output_name` (convention `p_cal`); the file
+  named per the manifest's `onnx.file` (convention `model.onnx`).
 - The manifest is assembled at export, never written by hand: the
   hot-feature join spec (join keys, `key_template`, default per
   feature) from the feature definitions; the input schema (name,

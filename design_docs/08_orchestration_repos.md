@@ -171,8 +171,10 @@ flowchart LR
 
 dev and prod. Working assumption: both live in the same AWS account —
 separate S3 prefixes, possibly one MWAA instance per environment, and
-separate Databricks environments; whether prod ends up in its own
-account is open. The design does not hinge on it: every environment
+separate Databricks environments. The topology is ours to propose; the
+client's own practice (batch-04) is dev + stg sharing one account with
+prod in a separate one, so a prod account split is the likely
+proposal (open question 4). The design does not hinge on it: every environment
 parameter (catalog `ml_dev`/`ml_prod`, S3 prefixes, config paths,
 workspace) comes from the framework's environment config and the bundle
 targets, so an account split later changes deployment targets and the
@@ -184,9 +186,15 @@ standing client question of reusing the client's MWAA versus running our own.
 
 ## CI/CD
 
-CI is GitHub Actions from the start (the QA lane may switch it later);
-workflow files only call make targets, so a switch rewrites the
-workflow files and nothing else.
+CI/CD runs on the client's **CodePipeline + CodeBuild** pattern
+(decided 2026-12-10, team; GitHub Actions evaluated and rejected on
+the handover criterion). PR validation is standalone CodeBuild webhook
+projects reporting GitHub status checks; pipelines run on pushes only.
+Buildspecs and pipeline shape live in the CI/CD infra repo as
+Terraform; they only call make targets owned by each repo, so step
+logic stays in-repo and a later system switch rewrites thin shells and
+nothing else. The release flow (branch- vs tag-triggered promotion)
+and the trigger design are open — open question 5.
 
 - Workload repo: lint + unit tests (including the light-import check:
   importing `schemas` must pull no ML dependencies) → build the wheel →
@@ -194,7 +202,8 @@ workflow files and nothing else.
   working assumption, origin controls marking the package
   internal-only, so it installs from CI, laptops, notebooks, and
   Databricks runs alike → bundle deploy of the deployment jobs to dev →
-  smoke run on fixtures → prod on a release tag.
+  smoke run on fixtures → prod on the release trigger (branch vs tag —
+  open question 5).
 - DAG repo: DAG import tests (parse must succeed without the workload
   package installed), config validation of every pipeline's YAMLs
   against the workload package's schemas (a CI-only import of the
@@ -225,11 +234,20 @@ workflow files and nothing else.
 1. MWAA: reuse the client's instance or run our own — the standing client
    question; decides where DAG code deploys and whether dev gets its
    own instance.
-2. Dev data: fixtures only, or a sampled slice of the curated datasets
-   — gated on the privacy compliance review (`PLAN.md` open question 4)
+2. Dev data: fixtures only, or a slice of the curated datasets. The
+   client cleared the environment policy (batch-04: data sharing can
+   give dev access to production data); what remains is the privacy
+   compliance review's field-level rules (`PLAN.md` open question 4)
    and the DE lane's access mechanics.
 3. Repo hosting: the client's organization or ours.
-4. Account topology for dev versus prod: same account (the working
-   assumption) or separate accounts. Low design impact — it moves
+4. Account topology for dev versus prod: ours to propose. The client's
+   own practice (batch-04) is dev + stg in one account and prod in a
+   separate one. Low design impact — it moves
    deployment targets, plus the cross-account read grants the client would need
    to extend to the new account — but tracked until settled.
+5. Release flow and trigger design — the CI/CD system is decided
+   (CodePipeline + CodeBuild, 2026-12-10); still open: the client's
+   release-branch promotion (`release/sprint-*`) versus release tags
+   versus a hybrid (branches trigger, tags record — the recommendation
+   under team discussion), and what triggers what per repo and
+   environment. Both repos' pipeline definitions are downstream of it.

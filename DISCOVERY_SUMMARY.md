@@ -1,7 +1,7 @@
 # Client Custom Bidding Agent — Discovery Summary
 
 **Purpose:** Durable, single-file knowledge base for the client custom-bidding-agent project, ML-lane focused. Consolidates client-provided facts and our team's analysis so context survives across sessions and people.
-**Date:** 2026-09-22 · **Updated:** 2026-11-04 (batch-03 ingested: traffic/workload metrics, data samples, first-stage contract proposal) · **Status:** living summary
+**Date:** 2026-09-22 · **Updated:** 2026-12-10 (batch-04 answers + 2026-12-07 follow-up ingested; CI/CD decision recorded) · **Status:** living summary
 
 > **How to read this file.** Two top-level parts are kept strictly separate:
 > **Part 1 — Client-provided facts** (what the client docs state) and
@@ -12,7 +12,7 @@
 
 # Part 1 — Client-provided facts
 
-*Source: the client documents under `docs/batch_01/md/` (initial doc set), `docs/batch_02/md/client_reports/` (2026-10 background reports, §1.9), and `docs/batch_03/` (2026-11 traffic/workload metrics + data samples, §1.10). These are statements from the client, not our conclusions.*
+*Source: the client documents under `docs/batch_01/md/` (initial doc set), `docs/batch_02/md/client_reports/` (2026-10 background reports, §1.9), `docs/batch_03/` (2026-11 traffic/workload metrics + data samples, §1.10), and `docs/batch_04/` (2026-12 CI/CD + infra answers, §1.11). These are statements from the client, not our conclusions. (`docs/batch_05/` is team-authored QA material — Part 2 territory, never client fact.)*
 
 ## 1.1 Project overview
 
@@ -60,7 +60,7 @@ The SW team proposed benchmarking two topologies (pick the simplest that meets l
 - **Goals (scope doc, with the client's own hedges):** **Pixel Purchase** ("likely the top priority goal we'd want to ship"), **Page View** ("likely the p0 goal" if purchase isn't possible), **App Install** (out of MVP scope), plus future optimization events. (Batch-02 later makes Page View and Purchase co-priorities — see §1.9 and contradiction #5.)
 - **Key tables:**
   - `gold_kochava_{seven,fourteen,thirty}_day_attribution` — web-attributed conversions (query/reporting layer; keys: conversion_id, enhanced_pixel_id, ad_id, adaccount_id).
-  - `mobile_app_event_{7,14,30}_day_attribution` — app-attributed conversions (keys: conversion_id, app_tracker_id, ad_id; has revenue, impression_id). (Batch-02 names this layer `gold_app_events_*_attribution` instead — different name, same data; see §1.9. Batch-01's data models carry none of batch-02's medallion-layer names.)
+  - `mobile_app_event_{7,14,30}_day_attribution` — app-attributed conversions (keys: conversion_id, app_tracker_id, ad_id; has revenue, impression_id). (Batch-02 names this layer `gold_app_events_*_attribution` instead — a batch-01 ↔ batch-02 naming mismatch; that they are the same data is our working assumption, provenance per batch — see §1.9. Batch-01 does carry the `gold_kochava_*` web names but none of batch-02's `silver_*`/`bronze_*` names or `gold_app_events_*`.)
   - `raw_performance_data` / `win_logs` — raw DSP delivery/win-log data in S3 (auction, bid, cost, supply, device, geo, content, model metadata). **Downstream integer IDs, not client UUIDs.**
   - `performance_report_pipeline_merged` — hourly aggregate per `ad_id × hour` (impressions, clicks, conversions, spend, ctr/cpa/cvr, video quartiles).
   - Supporting: `kochava_conversion_data`, `attributed_conversion_data`, `raw_attributed_conversion_data`, `app_events_conversion_data`, `raw_performance_data_kochava`, raw `kochava`.
@@ -88,12 +88,12 @@ The SW team proposed benchmarking two topologies (pick the simplest that meets l
 
 ## 1.6 Compliance
 
-- **AI-use annex (Sigma-issued, contractual — not a client statement):** AI systems not provided by the client's parent company may not be used for the work without prior **written approval from Sigma**, and AI systems in use must be disclosed. The annex is in the doc set (`docs/batch_01/md/`, the AI-use annex document). Practical effect: likely rules out external ML SaaS unless approved.
+- **AI-use annex (Sigma-issued, contractual — not a client statement):** AI systems not provided by the client's parent company may not be used for the work without prior **written approval from Sigma**, and AI systems in use must be disclosed upon Sigma's request. The annex is in the doc set (`docs/batch_01/md/`, the AI-use annex document). Practical effect: likely rules out external ML SaaS unless approved.
 - Data models flag many **privacy-sensitive** fields (`platform_device_ifa`/`platform_device_idfa`, `ip_address`/`ipv6_address`/`impression_ip_address`, `hhid`, `user_id`, `user_email`, device ids) and consent signals (`is_gdpr`, `is_gdpr_consented`, `gdpr_consent_string`, `us_privacy`, `dnt`, `lmt`) requiring privacy-aware handling and retention rules.
 
 ## 1.7 Non-functional / success criteria (client-stated)
 
-- < 10ms end-to-end HTTP; horizontal scaling; health checks; controlled deploy/rollback.
+- < 10ms end-to-end HTTP (the client's scope doc words it as an *initial target*; the strict-timeout framing is the SW-team benchmark doc's, citing ad-server docs — see §1.2); horizontal scaling; health checks; controlled deploy/rollback.
 - Monitor: total/processed requests, response rate, e2e + per-component latency, errors/timeouts, candidates evaluated, `P(Action)`/λ/Max CPA/EV/final bid used, win/loss, spend/pacing; down-sampled decision-level logging to reconstruct any bid.
 - Phase-1 success = reliably ingest/parse the ad server requests, evaluate candidates, obtain a probability/value signal, retrieve λ, combine with Max CPA, compute final bid, respond within latency, deploy/scale reliably, and upgrade components independently.
 
@@ -137,7 +137,7 @@ All equations are per impression; a CPM bid representation multiplies by 1,000. 
 
 ### Traffic & workload metrics (client-measured)
 
-- **Auction requests per second** (from the auction logs; the query scales counts ×100 — the client's SQL comments label the auction tables "1% downsample". The bids query applies no scaling, so bid logs are full-volume while auction logs are sampled; per-minute buckets): avg **443,869**, p50 439,907, p90 564,293, p99 692,974, **max 1,922,200**.
+- **Auction requests per second** (from the auction logs; the query scales counts ×100 — the client's SQL comments in the traffic-profile queries label the auction tables "1% downsample". The bids query applies no scaling — our inference from that absence: bid logs are full-volume while auction logs are sampled; per-minute buckets): avg **443,869**, p50 439,907, p90 564,293, p99 692,974, **max 1,922,200**.
 - **Bid responses per second** (line items that were eligible, passed pacing, and returned a bid): avg **20,982**, p50 4,334, p90 66,241, p99 141,938, max 372,996.
 - **Candidates per auction** (Oct 5–18, method confirmed with the ad-server vendor): avg **13.9 if the ad server's probabilistic pacing were removed**, avg **1.3 with it retained**. 7.36 × 10¹² candidates before pacing elimination, 7.17 × 10¹¹ after, over 5.31 × 10¹¹ auction requests. **Maximum candidates per request not provided — awaiting the ad-server vendor.**
 - **Active line items / campaigns** (receiving ≥ 1 bid, hourly): ~**630 line items**, ~**344 campaigns** per hour on average; full hourly series in the CSV.
@@ -150,6 +150,17 @@ All equations are per impression; a CPM bid representation multiplies by 1,000. 
 - **Joined firehose events** (`firehose-full-*.ndjson`, 933 records; anonymized by the client — user/device identifiers, geo, consent, URLs replaced; business data intact): each record joins the OpenRTB-extension **bid request** (app/site inventory, ad slot/video details, deals, device/user context), the **`adcandidates` array** (line-item/campaign/account IDs, `bidding.bid_price_micros`, pacing flags, targeted segments), the delivered **impression** (advertiser/line-item/creative IDs, `bid_price_micros_usd`, `win_price_micros_usd`, bid-shading info, timing), and usually an **`activity` array of video events** (START, the Q1/MID/Q3 quartiles, COMPLETE, plus MUTE/PAUSE/RESUME interaction events) — i.e. real **video** traffic, not banner fixtures. In these samples: 1–15 candidates per request, mean 4.9, median 2.
 - **Delivery-control export** (`sigma_sample_file.ndjson`, 130 records from the client's Postgres): the organization → ad_account → campaign → adset → ad hierarchy with per-entity status, budgets, flight dates, and the **DSP-ID bridge** (upstream-DSP advertiser/campaign/line-item IDs alongside the client's `ua_*_id` UUIDs) — matched to the firehose impressions. **`bidding_strategy` and `pacing` are null placeholders in this export** (whether the columns exist-but-empty in the data model or don't exist yet is not established by the README).
 
+## 1.11 Batch-04 (2026-12): CI/CD and environment answers
+
+*Source: `docs/batch_04/md/` — answers from a client infrastructure contact (name redacted) to the team's CI/CD questions, plus a revised `Infra + Data Context` doc (the substantive change: section 1a now names CodePipeline and S3-stored Terraform state), the architecture-diagram PDF (original only), the 2026-12-07 follow-up messages (`md/ryan_followup.md`), and the client-authored Terraform example (`terraform/`, from `terraform_deployment_example.zip`).*
+
+- **CI/CD platform:** using the client's platform is **not a hard requirement**, but their preference is alignment with current practice — they are "limited on the tooling" they can use. Their platform is **AWS CodePipeline** (GitHub-backed pipelines for both infra and application code). Documentation on their approach was offered and is pending. **Unanswered half of our question:** executor capacity for us, whether those pipelines can reach our AWS accounts and Databricks, and who operates the platform.
+- **Environment structure:** we are **free to propose** what fits the project. The client's own practice: **dev and stg share one AWS account; prod lives in a separate account.**
+- **Data per environment:** **"no constraints"** — data sharing can be set up so dev and stg access production data for model exploration and lab work. (The sharing *mechanism* remains the DE-lane question; this answer settles the policy.)
+- **IaC:** Terraform, with each environment's **state stored within the AWS account** (the Q&A answer's wording; the revised infra doc §1a specifies the state lives **in S3**), deployments driven through CodePipeline with a plan-review-apply flow. **No Terraform Cloud access.**
+- **Canary environment / traffic testing (follow-up, 2026-12-07):** the ad server has **no good way to test traffic** — a sandbox exists but the client does not use it due to its limitations. Direction under exploration by the contact: mock traffic, or **route specific line items to the custom bidder**. Final mechanism pending.
+- **CodePipeline example (follow-up, 2026-12-07):** a Terraform example of the client's house pattern — CodePipeline V2 (queued), full-clone GitHub source, CodeBuild shell buildspec → ECR with digest-pinned images, a native manual-approval action in prod, CodeDeploy ECS blue/green, per-environment inputs + separate Terraform state (env policy keyed by an environment variable in locals), and **release-branch promotion** (`release/sprint-*` push filters), not release tags. Stated as adaptable ("will look different for your team… feel free to suggest different"). The contact is also **setting up the GitHub connection on our AWS accounts** (CodeConnections — our identification from the example's `CodeStarSourceConnection` provider; the contact's words were "github connection").
+
 ---
 
 # Part 2 — Our analysis & working decisions
@@ -159,7 +170,7 @@ All equations are per impression; a CPM bid representation multiplies by 1,000. 
 ## 2.1 What we own
 
 The **ML lane only**: the service that returns a **calibrated `P(Goal Action | Impression)`** per candidate within the ML slice of the 10ms budget, plus the offline pipeline that builds/refreshes it. Two halves:
-- **Online (hot path, ms):** assemble features, batch-score all candidates, return a probability each; fallback on missing model/feature.
+- **Online (hot path, ms):** assemble features, batch-score all candidates, return a probability each; missing features take manifest defaults (model-unavailable behavior is a serving-side open question).
 - **Offline (batch):** join served impressions to attributed conversions, train + calibrate, evaluate, version in a registry, publish model + precomputed features to serving.
 
 MVP goal: credible calibrated probabilities for the two initial goals (Page View, Purchase), extensible to more goals/models without redesign.
@@ -169,14 +180,14 @@ MVP goal: credible calibrated probabilities for the two initial goals (Page View
 | Area | Lean |
 |---|---|
 | Target & labels | **Page View and Purchase both MVP goals** (batch-02); **one global model per goal, single window each for now**, extending to one model per (goal, window) once the client's offered windows firm up; advertisers as features (no per-advertiser models — client's sparse-signal constraint). Window may become advertiser-facing config; up-calibration from a shorter window kept as a conditional alternative (ADR-0004). |
-| Features | Mostly **request-derived** features (free at bid time) + a small set of high-value **precomputed** features from a low-latency store; bid-time work = lookups only. Cold-start needs defaults. |
+| Features | Mostly **request-derived** features (free at bid time) + a small set of high-value **precomputed** features from a low-latency store; at bid time the serving lib reads a local in-memory mirror of that store (a background poller syncs it — no store call in the hot path). Cold-start needs defaults. |
 | Serving architecture | **ONNX tabular GBDT on CPU** for MVP, **embedded in the Go agent** — settled on the serving side as a pure Go library the agent imports (no server mode, no gRPC/HTTP listener). The agent's own monolith-vs-multi-service topology is still the SW-team benchmark's question, but it no longer affects the ML embedding choice. **ONNX regardless**, so serving can move (embed → Python → Triton) without retraining. **Triton deferred** to a later deep-model/GPU phase. |
 | Training infra | **Databricks (client-confirmed, direct client knowledge — postdates the batch-01 docs):** workloads/compute, Delta as table format, Unity Catalog. Orchestration via MWAA/Airflow; whether we reuse the client's instance or run our own is open. Offline platform design in `design_docs/`. |
 | Tracking & registry | **MLflow with Unity Catalog on Databricks** (experiment tracking + model registry). Datadog is for serving monitoring, not tracking. |
 | Calibration (cross-cutting) | **Required** — output is multiplied by dollars, so it must be a true probability. Two corrections fit offline on held-out data and **baked into the served ONNX artifact**: (1) **base-rate correction** to undo negative-downsampling class shift (closed-form; skip if not downsampling); (2) **post-hoc calibrator** (Platt / isotonic) applied after. Calibrator is **versioned with the model as a matched pair**. Track live via reliability diagram / ECE on an attribution lag. Future, not MVP: **per-advertiser calibration** for data-rich advertisers — calibration parameters keyed by advertiser id as an in-graph lookup (Gather + global default row), fit as a group-by with shrinkage toward the global fit, gated by a minimum-volume eligibility threshold; per-advertiser calibration error is a standard evaluation cut from MVP on, to detect when this layer earns its place. Per-window calibrators use the same mechanism on the artifact axis (same trees, different calibrator per window). |
 | Data quality | Lightweight offline validation (schema, nulls/coverage, label coverage, attribution freshness, drift, train/serve parity) + serving-side monitoring of feature nulls and prediction distribution. |
 | Lifecycle | Configurable retraining cadence; training windows must account for late-maturing labels; publish via **offline eval gate → serving**, with rollback; shadow/canary/A-B designed in (design_docs 06), activation per rollout policy; orchestrate with MWAA; monitor in Datadog. |
-| Fallback | On missing model/feature/timeout/cold-start, return a safe default probability so the agent still answers in 10ms. |
+| Fallback | Missing features take **manifest-declared defaults** and the request still scores; a failed model swap is fail-static on the last known-good version. What happens when there is no known-good model at all (first-ever load fails) or on timeout is an **open question on the serving side** — tracked as a cross-repo follow-up, not settled. |
 
 ## 2.3 Assumptions until told otherwise (Discovery Report §3)
 
@@ -220,16 +231,17 @@ for the settled-item trace:
 The `adr/` set uses MADR-lite (see `adr/template.md`, `adr/README.md`):
 
 - **ADR-0000** — record architecture decisions (Accepted).
-- **ADR-0001** — ML service returns calibrated `P(Action)`, not expected value (Accepted; amended 2026-10-15 — reaffirmed as our proposal to the client's now-explicitly-open interface question, with per-candidate response metadata and caller-side goal routing).
+- **ADR-0001** — ML service returns calibrated `P(Action)`, not expected value (Accepted; amended 2026-10-15 — reaffirmed as our proposal to the client's now-explicitly-open interface question, with caller-side goal routing; amended 2026-12-10 — response contents aligned to the settled serving contract: probability, arm, model version, defaulted fields; goal/window ride in the slot name, revision on the decision row).
 - **ADR-0002** — MVP serving = ONNX tabular GBDT on CPU, embedded in Go as a pure library; Triton deferred (Accepted; amended 2026-10-19 — embedding settled as a pure Go library with no server mode, superseding the earlier embed-vs-co-located fork; the agent's own topology no longer affects this choice).
 - **ADR-0003** — calibration mandatory, versioned with the model as a matched pair, baked into the served artifact (Accepted; amended 2026-10-15 — the calibration component may be parameterized: per-window variants and a future per-advertiser lookup with shrinkage, still in-artifact).
 - **ADR-0004** — attribution window + method defining the training label (**Proposed, blocker**; reframed 2026-10-15 — goal × window model granularity as default, window possibly advertiser-facing config, up-calibration as conditional alternative; method still pending the client).
 - **ADR-0005** — cross-boundary data-access / data-engineering ownership (**Proposed, blocker**; reassigned 2026-10-15 to the **Data Engineering lane** — ML treats the five curated datasets as a given and states requirements).
 - **ADR-0006** — the served artifact is the self-contained pipeline (preproc → model → calibration in one ONNX graph) (Accepted, discovery — revisable).
+- **ADR-0007** — CI/CD runs on the client's CodePipeline + CodeBuild pattern; GitHub Actions rejected (Accepted 2026-12-10, team decision; gitflow and trigger design deliberately open).
 
-## 2.7 Testing lane (Olena, 2026-10)
+## 2.7 Testing lane (Olena, 2026-10; updated 2026-12)
 
-Team-authored testing docs under `docs/batch_02/md/testing/` — ours, not client-confirmed:
+Team-authored testing docs under `docs/batch_02/md/testing/` — ours, not client-confirmed. Superseded in part by the batch-05 set (`docs/batch_05/md/`: a consolidated Testing strategy + the ML-platform test plan v1, 2026-12 — QA owns integration/E2E/perf of externally observable behavior; rollout machinery and model quality stay with the ML lane):
 
 - **Test strategy (draft):** TypeScript monorepo (pnpm) with Playwright (component/integration, E2E, UI) + k6 (performance), Allure reporting, Prometheus + Grafana for performance runs. CI tiers: per-PR smoke, nightly regression, weekly performance runs on a dedicated production-representative environment. E2E uses a deterministic ad-server emulator; integration testing against the real ad server is owned by the ad-server vendor's integration team. Rollout validation (shadow, canary, blue/green, progressive) is shared TA/ML/SRE.
 - **Performance targets captured there (team-stated, to confirm with client):** 1M bid requests/sec throughput; E2E p99 ≤ 10 ms; **ML prediction p99 ≤ 3 ms**; 10 candidates/request as the initial assumption. Method: 1 warm-up + 10 measured runs, p99 evaluated per run, never averaged across runs.
@@ -270,13 +282,13 @@ Team-authored testing docs under `docs/batch_02/md/testing/` — ours, not clien
 |---|---|---|
 | ML Lane Discovery Report | `reports/discovery_report/ML_Lane_Discovery_Report.md` | Discovery-level ML-lane plan, delivered 2026-09-22 and frozen: design areas A–H with leans, assumptions, client questions, risks. |
 | This summary | `DISCOVERY_SUMMARY.md` | Consolidated client facts + our analysis (this file). |
-| ADR set | `adr/` | ADR-0000 meta + 0001–0006 (status in §2.6); `README.md` (index), `template.md`. |
+| ADR set | `adr/` | ADR-0000 meta + 0001–0007 (status in §2.6); `README.md` (index), `template.md`. |
 | Offline platform design | `design_docs/` | Design docs for the offline ML platform — the set is complete (00–09): overview, data access, datasets, labels, features, training, validation/promotion, deployment jobs, orchestration/repos, monitoring. |
 | Client questions | `design_docs/CLIENT_QUESTIONS.md` | The top-priority questions for the client, self-contained and sendable. |
 | ML serving lib | [github.com/cunha-sigma/ml_serving](https://github.com/cunha-sigma/ml_serving) | The MVP Go serving library (ONNX artifact + manifest, rollout config, hot-feature mirror, decision logs). Externalized repo; no local copy. |
 | Serving benchmark | [github.com/cunha-sigma/ml_serving_bench](https://github.com/cunha-sigma/ml_serving_bench) | Frozen serving-latency benchmark (engines `leaves` + ONNX Runtime, stage-placement arrangements, serving report). Externalized repo; no local copy. |
 
-*Client source docs live under `docs/batch_01/` (initial set: `Documents/`, AI annex, tech-debt process; converted Markdown in `batch_01/md/`), `docs/batch_02/` (2026-10: `client_reports/` + Olena's `testing/`; converted Markdown in `batch_02/md/`), and `docs/batch_03/` (2026-11: `contracts/` + `traffic_and_workload_metrics/` + `data-samples/`; conversions in `batch_03/md/` — docx → Markdown, xlsx data sheets → CSV, embedded Athena queries → `.sql`). The arch-diagram image is `batch_01/md/Documents/_media/media/image1.png` (not machine-readable here).*
+*Client source docs live under `docs/batch_01/` (initial set: `Documents/`, AI annex, tech-debt process; converted Markdown in `batch_01/md/`), `docs/batch_02/` (2026-10: `client_reports/` + Olena's `testing/`; converted Markdown in `batch_02/md/`), `docs/batch_03/` (2026-11: `contracts/` + `traffic_and_workload_metrics/` + `data-samples/`; conversions in `batch_03/md/` — docx → Markdown, xlsx data sheets → CSV, embedded Athena queries → `.sql`), `docs/batch_04/` (2026-12: the CI/CD Q&A, the revised infra doc, the infra architecture-diagram PDF, the 2026-12-07 follow-up, and the client's Terraform CodePipeline example in `terraform/`; conversions in `batch_04/md/`), and `docs/batch_05/` (2026-12: QA testing strategy + ML-platform test plan — team-authored, not client fact; conversions in `batch_05/md/`). The arch-diagram image is `batch_01/md/Documents/_media/media/image1.png` (not machine-readable here).*
 
 ---
 

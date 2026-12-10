@@ -81,7 +81,7 @@ flowchart TB
   FEAT --> HOTDAG
   HOTDAG --> REDIS
   TRAIN --> REG
-  REG -- "new registered version<br/>triggers" --> DEPLOYJOB
+  REG -- "new registered version<br/>triggers deploy-register" --> DEPLOYJOB
   RAW --> ROUT
   ROUT -- "readout pass" --> DEPLOYJOB
   ROUT --> MON
@@ -269,9 +269,11 @@ Path: `<model_name>/rollout_config.json`, sibling to that model's
 `v<version>/` artifact folders. One mutable JSON per model slot: `model_name`, monotonic `revision`,
 `updated_at` and `updated_by` for audit, `champion` (`version`, `uri`,
 `checksums` for both files), `challenger` (the same reference plus
-`sample_rate`, the shadow sampling fraction — the lib rejects a shadow
-revision whose rate is outside (0, 1], and our shadow revision always
-sets it), `routing`, and `queued`
+`mode` — `fleet_load` | `shadow` | `canary` — with `canary.traffic_pct`
+and `canary.ab` when canarying, and `sample_rate`, the shadow sampling
+fraction — the lib rejects a shadow revision whose rate is outside
+(0, 1], and our shadow revision always sets it; mode/canary violations
+discard the whole revision), `routing`, and `queued`
 (holds at most one version waiting on a busy slot — a newer
 registration overwrites it, not a FIFO backlog; the lib carries it
 through unvalidated, it is deployment-job state). Slots

@@ -206,8 +206,11 @@ rollbacks. Every write:
   it is invisible to serving.
 - validates before writing: the referenced artifact exists at its S3
   path, its checksums match the bytes actually there, the config is
-  well formed. A failed validation aborts the write and the previous
-  revision keeps serving.
+  well formed, and any `routing.unit_field` names a request-level key
+  (the lib cannot check this — it never sees the request schema; a
+  candidate-level key would silently serve 100% champion,
+  `06_validation_promotion.md`). A failed validation aborts the write
+  and the previous revision keeps serving.
 - carries real checksums (`sha256:<hex digest>`; the lib's verifier
   compares the full string) computed
   from the published files, never placeholder values. The `queued`

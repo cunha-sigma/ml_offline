@@ -26,7 +26,7 @@ parity gate) live in the serving repo, not here.
 - An **AI-use annex** (Sigma-issued, contractual — not a client
   statement) prohibits using AI systems not provided by the client's
   parent company for the work without prior written approval, and
-  obliges disclosure of AI systems in use.
+  obliges disclosure of AI systems in use upon Sigma's request.
 - **Batch-02 ML Service Background (2026-10-11):** ad sets are proposed
   to gain two fields that do not yet exist in the data model —
   `bidding_strategy` (proposed values include `max_cpm` / `goal_cpa` /
@@ -38,6 +38,23 @@ parity gate) live in the serving repo, not here.
   proposal: probability only). The attribution window may
   become advertiser-facing configuration. Sparse-signal and new
   advertisers must be supported without per-advertiser models.
+- **Batch-04 CI/CD and environment answers (client, 2026-12-01):**
+  their CI/CD platform is **AWS CodePipeline** — a stated preference
+  ("limited on the tooling"), not a mandate; environment structure is
+  ours to propose (their practice: dev + stg in one account, **prod in
+  a separate account**); **no data constraints per environment** —
+  data sharing can give dev/stg access to production data for model
+  exploration; IaC is **Terraform with S3-stored state, deployed
+  through CodePipeline**, no Terraform Cloud. Follow-up (2026-12-07):
+  the ad server has **no usable sandbox** for traffic testing (exists,
+  unused) — direction is mocked traffic or routing specific line items
+  to the custom bidder, final mechanism pending; a Terraform example
+  of their CodePipeline house pattern was shared; and the client is
+  **provisioning the GitHub connection on our AWS accounts**. Still
+  pending from them: CodeBuild capacity, Databricks reachability, ops
+  ownership. Our CI/CD-system decision is taken (2026-12-10, team):
+  **CodePipeline + CodeBuild on their pattern**; gitflow and trigger
+  design remain open.
 - **Batch-03 traffic/workload metrics (client-measured, 2026-11-02,
   Oct 1–29):** auction RPS avg ~444k / p99 ~693k / max ~1.92M; bid
   responses avg ~21k/s; candidates per auction avg **13.9** with the
@@ -60,11 +77,13 @@ parity gate) live in the serving repo, not here.
 - Our own **Airflow (MWAA)** instance for orchestration; whether we
   reuse the client's or stand up our own is an open client question.
 - **A dedicated EKS cluster for the bidder** with its own
-  Terraform-ownership boundary — both from the client's infra doc,
-  which keeps the bidder inside shared infra; the client's other infra
-  doc says the bidder will most likely live in a **separate AWS
-  account**. Separate account versus shared-infra boundary is not
-  settled.
+  Terraform-ownership boundary — both client-doc-stated: the infra doc
+  manages the bidder **separately from shared core infrastructure**
+  (own Terraform ownership boundary, consuming shared VPC/Postgres/
+  Athena, never embedded in the shared stack); the client's other
+  infra doc says the bidder will most likely live in a **separate AWS
+  account**. Separate account versus in-account ownership boundary is
+  not settled.
 - **The five curated datasets are a given.** Who produces them (the client, or
   our team's Data Engineer curating from the client's internal tables) and the
   cross-account mechanism are the Data Engineering lane's scope, not

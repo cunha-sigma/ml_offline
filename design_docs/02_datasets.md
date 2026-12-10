@@ -100,8 +100,10 @@ inside each row await the inventory.
   currency while win-log costs arrive in micros; the cleaned layer's
   unit normalization is what makes the reconciliation comparable.
 - Scored candidates — one row per (candidate, arm) the serving lib
-  scored: during shadow mode the same candidate yields a served row
-  and a `shadow` row, so uniqueness is (`request_id`, `candidate_id`,
+  scored: during shadow mode a candidate on a sampled request yields a
+  served row and a `shadow` row (shadow scores only the `sample_rate`
+  fraction, and its bounded pool may drop under load — drops are
+  counted, not scored), so uniqueness is (`request_id`, `candidate_id`,
   arm, model version), never (`request_id`, `candidate_id`) alone.
   Joins served impressions and labels by (`request_id`,
   `candidate_id`); supports per-arm aggregation by model, version,

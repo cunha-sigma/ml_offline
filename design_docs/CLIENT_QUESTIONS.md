@@ -102,12 +102,9 @@ privacy, do-not-track). What are the rules we must follow on our side?
   (deterministic, salted), or must some be dropped entirely?
 - Do any consent signals restrict which impressions can be used for
   training at all?
-- May sampled real data be used in the development environment, or
-  must dev run on synthetic data only?
 
-*Why we ask: this gates our storage rules, whether consent filters the
-training data, and what the development environment may contain —
-expensive to redo if guessed wrong.*
+*Why we ask: this gates our storage rules and whether consent filters
+the training data — expensive to redo if guessed wrong.*
 
 ## 8. Identity fields in the data we receive
 
