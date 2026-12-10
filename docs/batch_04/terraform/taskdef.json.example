@@ -1,0 +1,28 @@
+{
+  "family": "prod-example-api",
+  "networkMode": "awsvpc",
+  "requiresCompatibilities": ["FARGATE"],
+  "cpu": "256",
+  "memory": "512",
+  "executionRoleArn": "arn:aws:iam::111122223333:role/example-api-task-execution",
+  "taskRoleArn": "arn:aws:iam::111122223333:role/example-api-task",
+  "containerDefinitions": [
+    {
+      "name": "api",
+      "image": "<IMAGE1_NAME>",
+      "essential": true,
+      "portMappings": [
+        {
+          "containerPort": 8080,
+          "protocol": "tcp"
+        }
+      ],
+      "secrets": [
+        {
+          "name": "DATABASE_URL",
+          "valueFrom": "arn:aws:secretsmanager:us-east-1:111122223333:secret:example-api-database-url-abcdef"
+        }
+      ]
+    }
+  ]
+}

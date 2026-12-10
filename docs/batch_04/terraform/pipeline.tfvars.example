@@ -1,0 +1,23 @@
+environment     = "prod"
+application     = "example-api"
+region          = "us-east-1"
+artifact_bucket = "prod-example-api-pipeline-artifacts"
+
+github_connection_arn = "arn:aws:codeconnections:us-east-1:111122223333:connection/00000000-0000-0000-0000-000000000000"
+github_repository     = "example-org/example-api"
+
+roles = {
+  pipeline = "arn:aws:iam::111122223333:role/example-api-pipeline"
+  build    = "arn:aws:iam::111122223333:role/example-api-build"
+  deploy   = "arn:aws:iam::111122223333:role/example-api-deploy"
+}
+
+target = {
+  cluster            = "prod-example-api"
+  service            = "prod-example-api"
+  listener_arn       = "arn:aws:elasticloadbalancing:us-east-1:111122223333:listener/app/prod-example-api/0000000000000000/1111111111111111"
+  blue_target_group  = "prod-example-api-blue"
+  green_target_group = "prod-example-api-green"
+  container          = "api"
+  port               = 8080
+}
